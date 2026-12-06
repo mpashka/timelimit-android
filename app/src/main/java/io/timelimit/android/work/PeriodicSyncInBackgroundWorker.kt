@@ -37,17 +37,23 @@ class PeriodicSyncInBackgroundWorker(private val context: Context, workerParamet
 
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                     UNIQUE_WORK_NAME,
-                    ExistingPeriodicWorkPolicy.KEEP,
-                    PeriodicWorkRequestBuilder<PeriodicSyncInBackgroundWorker>(1, TimeUnit.HOURS)
-                            .setConstraints(
-                                    Constraints.Builder()
-                                            .setRequiredNetworkType(NetworkType.CONNECTED)
-                                            .setRequiresBatteryNotLow(true)
-                                            .build()
-                            )
-                            .build()
+                    // UPDATE, not KEEP: devices that already have the old hourly work get the new period
+                    ExistingPeriodicWorkPolicy.UPDATE,
+                    buildRequest()
             )
         }
+
+        // @tag:background-sync
+        // 15 minutes is the WorkManager minimum; a child device with a dark screen has no websocket,
+        // so this is the only way it picks up parent changes. No battery condition: a child device
+        // with low battery must still get a lock from the parent.
+        fun buildRequest(): PeriodicWorkRequest = PeriodicWorkRequestBuilder<PeriodicSyncInBackgroundWorker>(15, TimeUnit.MINUTES)
+                .setConstraints(
+                        Constraints.Builder()
+                                .setRequiredNetworkType(NetworkType.CONNECTED)
+                                .build()
+                )
+                .build()
 
         fun disable(context: Context) {
             if (BuildConfig.DEBUG) {
