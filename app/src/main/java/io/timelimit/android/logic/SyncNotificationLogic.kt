@@ -36,6 +36,10 @@ class SyncNotificationLogic (private val appLogic: AppLogic) {
             Log.d(LOG_TAG, "sync ui")
         }
 
+        // @tag:background-sync
+        // Deliberately the setting and not appLogic.isBackgroundSyncEnabled: these warnings are
+        // about the other devices of the family and belong to a parent, so a child device syncs in
+        // the background without posting them.
         val backgroundSyncEnabled = appLogic.database.config().getEnableBackgroundSyncAsync().waitForNonNullValue()
 
         if (!backgroundSyncEnabled) {
