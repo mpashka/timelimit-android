@@ -28,17 +28,23 @@ class ProcessWatchdogReceiver : BroadcastReceiver() {
         // Only a device owner may start the foreground BackgroundService from an inexact alarm;
         // elsewhere (parent phones) the alarm would merely revive a process the system reclaimed.
         fun schedule(context: Context) {
-            if (!context.getSystemService<DevicePolicyManager>()!!.isDeviceOwnerApp(context.packageName)) return
+            if (!isDeviceOwner(context)) return
 
-            // Non-wakeup and inexact: no exact alarm permission needed, and a sleeping tablet is not woken —
-            // the alarm fires once the screen is on, which is when limits matter.
+            scheduleWatchdog(context)
+            scheduleSync(context)
+        }
+
+        private fun isDeviceOwner(context: Context) =
+            context.getSystemService<DevicePolicyManager>()!!.isDeviceOwnerApp(context.packageName)
+
+        // Non-wakeup and inexact: no exact alarm permission needed, and a sleeping tablet is not woken —
+        // the alarm fires once the screen is on, which is when limits matter.
+        private fun scheduleWatchdog(context: Context) {
             context.getSystemService<AlarmManager>()!!.set(
                 AlarmManager.ELAPSED_REALTIME,
                 SystemClock.elapsedRealtime() + INTERVAL_MILLIS,
                 pendingIntent(context, requestCode = 0, action = null)
             )
-
-            scheduleSync(context)
         }
 
         // @tag:background-sync
@@ -62,7 +68,13 @@ class ProcessWatchdogReceiver : BroadcastReceiver() {
         val logic = DefaultAppLogic.with(context)
 
         if (intent?.action != ACTION_SYNC) {
-            schedule(context)
+            // @tag:background-sync
+            // The watchdog alarm only: rescheduling the sync alarm from here would push its 15
+            // minutes forward every minute the screen is on and every Doze maintenance window, so
+            // it would never fire (measured 06.12: 0 wakeups of this app in 1.5 hours).
+            if (isDeviceOwner(context)) {
+                scheduleWatchdog(context)
+            }
 
             return
         }
