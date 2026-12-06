@@ -56,8 +56,10 @@ object ManageDeviceBackgroundSync {
                             activityViewModel.logic.database.config().setEnableBackgroundSync(isChecked)
                         }
 
-                        // for some reason, the observing of the config value does not work correctly -> do it manually here
-                        if (isChecked) {
+                        // @tag:background-sync
+                        // for some reason, the observing of the config value does not work correctly -> do it
+                        // manually here; a child device keeps syncing whatever this switch says
+                        if (isChecked || activityViewModel.logic.isChildDevice.value == true) {
                             PeriodicSyncInBackgroundWorker.enable(context)
                         } else {
                             PeriodicSyncInBackgroundWorker.disable(context)

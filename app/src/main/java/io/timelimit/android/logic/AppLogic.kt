@@ -20,6 +20,7 @@ import androidx.lifecycle.*
 import io.timelimit.android.data.Database
 import io.timelimit.android.data.model.Device
 import io.timelimit.android.data.model.User
+import io.timelimit.android.data.model.UserType
 import io.timelimit.android.integration.platform.PlatformIntegration
 import io.timelimit.android.integration.time.TimeApi
 import io.timelimit.android.livedata.*
@@ -69,6 +70,18 @@ class AppLogic(
             database.user().getUserByIdLive(it)
         }
     }.ignoreUnchanged()
+
+    // @tag:background-sync
+    // A child device syncs in the background whatever the setting says: with a dark screen it has no
+    // websocket, and parent changes would wait until the screen turns on.
+    val isChildDevice: LiveData<Boolean> = deviceUserEntry.map { it?.type == UserType.Child }.ignoreUnchanged()
+
+    val isBackgroundSyncEnabled: LiveData<Boolean> = mergeLiveDataWaitForValues(
+            database.config().getEnableBackgroundSyncAsync(),
+            isChildDevice
+    )
+            .map { (enabledBySetting, isChildDevice) -> enabledBySetting || isChildDevice }
+            .ignoreUnchanged()
 
     private val foregroundAppQueryInterval = database.config().getForegroundAppQueryIntervalAsync().apply { observeForever {  } }
 

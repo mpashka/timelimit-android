@@ -291,7 +291,9 @@ class SyncUtil (private val logic: AppLogic) {
 
             // @tag:background-sync
             // without the websocket (dark screen, background worker) the request alone waits for the
-            // screen; a one-time worker sends the new actions, like the PONG for just applied settings
+            // screen; a one-time worker sends the new actions, like the PONG for just applied settings.
+            // Asked from inside that very worker, the request is dropped (ExistingWorkPolicy.KEEP) and
+            // the rest of the actions wait for the next period — which is also what rules out a loop.
             requestImportantSync(enqueueIfOffline = logic.isConnected.value != true)
         }
     }

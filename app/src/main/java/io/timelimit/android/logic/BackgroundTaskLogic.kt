@@ -105,12 +105,7 @@ class BackgroundTaskLogic(val appLogic: AppLogic) {
                 }
 
         // @tag:background-sync
-        // a child device syncs in the background always: with a dark screen there is no websocket,
-        // and parent changes would wait until the screen turns on
-        mergeLiveDataWaitForValues(
-            appLogic.database.config().getEnableBackgroundSyncAsync(),
-            appLogic.deviceUserEntry.map { it?.type == UserType.Child }
-        ).map { (enabledBySetting, isChildDevice) -> enabledBySetting || isChildDevice }.ignoreUnchanged().observeForever {
+        appLogic.isBackgroundSyncEnabled.observeForever {
             if (it) {
                 PeriodicSyncInBackgroundWorker.enable(appLogic.context)
             } else {
