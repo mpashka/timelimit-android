@@ -289,7 +289,10 @@ class SyncUtil (private val logic: AppLogic) {
                 Log.d(LOG_TAG, "request next sync")
             }
 
-            requestImportantSync()
+            // @tag:background-sync
+            // without the websocket (dark screen, background worker) the request alone waits for the
+            // screen; a one-time worker sends the new actions, like the PONG for just applied settings
+            requestImportantSync(enqueueIfOffline = logic.isConnected.value != true)
         }
     }
 
