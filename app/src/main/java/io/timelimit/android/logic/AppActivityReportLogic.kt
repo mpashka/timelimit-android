@@ -203,7 +203,8 @@ class AppActivityReportLogic(private val appLogic: AppLogic) {
         }
 
         (newApps - reported).forEach { packageName ->
-            val info = try { pm.getPackageInfo(packageName, 0) } catch (ex: PackageManager.NameNotFoundException) { return@forEach }
+            // an unsorted package without an icon is hidden at once, before this report @tag:app-hidden
+            val info = try { pm.getPackageInfo(packageName, PackageManager.MATCH_UNINSTALLED_PACKAGES) } catch (ex: PackageManager.NameNotFoundException) { return@forEach }
             val applicationInfo = info.applicationInfo ?: return@forEach
 
             dispatch(ReportNewAppAction(

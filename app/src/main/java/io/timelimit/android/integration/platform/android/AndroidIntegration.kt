@@ -125,7 +125,19 @@ class AndroidIntegration(context: Context): PlatformIntegration(maximumProtectio
         return AndroidIntegrationApps.getLocalApps(deviceId, context)
     }
 
-    override fun getLocalAppPackageNames(): List<String> = context.packageManager.getInstalledApplications(0).map { it.packageName }
+    // MATCH_UNINSTALLED_PACKAGES lists hidden packages and ones removed with their data kept; FLAG_INSTALLED
+    // drops the latter
+    // @tag:app-hidden
+    override fun getLocalAppPackageNames(): List<String> = context.packageManager
+        .getInstalledApplications(PackageManager.MATCH_UNINSTALLED_PACKAGES)
+        .filter { it.flags and ApplicationInfo.FLAG_INSTALLED != 0 }
+        .map { it.packageName }
+
+    // @tag:app-hidden
+    override fun getLaunchablePackageNames(): Set<String> = context.packageManager
+        .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_UNINSTALLED_PACKAGES)
+        .map { it.activityInfo.packageName }
+        .toSet()
 
     override fun getLocalAppActivities(deviceId: String): Collection<AppActivity> {
         return AndroidIntegrationApps.getLocalAppActivities(deviceId, context)
@@ -141,7 +153,8 @@ class AndroidIntegration(context: Context): PlatformIntegration(maximumProtectio
 
     private val isSystemImageAppCache = object: LruCache<String, Boolean>(8) {
         override fun create(key: String): Boolean? = try {
-            val appInfo: ApplicationInfo = context.packageManager.getApplicationInfo(key, 0)
+            // a hidden package is found only with MATCH_UNINSTALLED_PACKAGES @tag:app-hidden
+            val appInfo: ApplicationInfo = context.packageManager.getApplicationInfo(key, PackageManager.MATCH_UNINSTALLED_PACKAGES)
 
             appInfo.flags and ApplicationInfo.FLAG_SYSTEM == ApplicationInfo.FLAG_SYSTEM
         } catch (ex: PackageManager.NameNotFoundException) {

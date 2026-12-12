@@ -72,6 +72,21 @@ class SuspendAppsLogic(private val appLogic: AppLogic): Observer {
                 .filterNot { it.startsWith(".") } // dummy apps and features
         }
 
+        // unsorted packages without a launcher icon are hidden until the parent gives them a category: suspending
+        // keeps the receivers and jobs of a package running, hiding stops it whole. Whatever categoryForNotAssignedApps
+        // is: a package that is never in the foreground does not spend a time limit. A package with an icon stays
+        // under categoryForNotAssignedApps, the child sees the lock screen and can ask. The system image is never hidden
+        // @tag:new-app @tag:app-hidden
+        fun unsortedServicePackages(
+            installed: Collection<String>,
+            launchable: Set<String>,
+            user: UserRelatedData,
+            deviceId: String,
+            isSystemImageApp: (String) -> Boolean
+        ): Set<String> = AppActivityReportLogic.newAppsToReport(installed, user, deviceId, isSystemImageApp)
+            .filterNot { it in launchable || isSystemImageApp(it) }
+            .toSet()
+
         // @tag:app-rule
         fun nextDayStart(now: Long, timeZone: TimeZone): Long =
             Instant.ofEpochMilli(now).atZone(timeZone.toZoneId()).toLocalDate().plusDays(1)
@@ -185,6 +200,12 @@ class SuspendAppsLogic(private val appLogic: AppLogic): Observer {
                 categories = data.userRelatedData.categories.map { it.category },
                 categoryApps = data.userRelatedData.categoryApps,
                 deviceId = data.deviceRelatedData.deviceEntry.id
+            ) + unsortedServicePackages(
+                installed = appLogic.platformIntegration.getLocalAppPackageNames() - AndroidIntegrationApps.ignoredApps.keys,
+                launchable = appLogic.platformIntegration.getLaunchablePackageNames(),
+                user = data.userRelatedData,
+                deviceId = data.deviceRelatedData.deviceEntry.id,
+                isSystemImageApp = appLogic.platformIntegration::isSystemImageApp
             ) - AndroidIntegrationApps.appsToNotSuspend - appLogic.context.packageName - homePackages
         }.orEmpty() else emptySet())
         val enableBlockingAtSystemLevel = userAndDeviceRelatedData?.deviceRelatedData?.isExperimentalFlagSetSync(ExperimentalFlags.SYSTEM_LEVEL_BLOCKING) ?: false

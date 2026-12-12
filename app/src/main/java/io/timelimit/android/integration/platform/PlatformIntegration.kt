@@ -28,7 +28,12 @@ abstract class PlatformIntegration(
         val maximumProtectionLevel: ProtectionLevel
 ) {
     abstract fun getLocalApps(deviceId: String): Collection<App>
+    // also the packages this device owner hides: a hidden package is still installed and must not look removed
+    // @tag:app-hidden
     abstract fun getLocalAppPackageNames(): List<String>
+    // packages with a launcher icon, the hidden ones included
+    // @tag:app-hidden
+    abstract fun getLaunchablePackageNames(): Set<String>
     abstract fun getLocalAppActivities(deviceId: String): Collection<AppActivity>
     abstract fun getLocalAppTitle(packageName: String): String?
     abstract fun getAppIcon(packageName: String): Drawable?

@@ -43,6 +43,7 @@ class DummyIntegration(
     }
 
     override fun getLocalAppPackageNames(): List<String> = localApps.map { it.packageName }
+    override fun getLaunchablePackageNames(): Set<String> = localApps.filter { it.isLaunchable }.map { it.packageName }.toSet()
 
     override fun getLocalAppTitle(packageName: String): String? {
         return localApps.find { it.packageName == packageName }?.title
