@@ -413,6 +413,8 @@ class BackgroundTaskLogic(val appLogic: AppLogic) {
 
                 // check if should be blocked
                 var blockedOnlyByAppRule = false
+                // @tag:new-app
+                var blockedForNoCategory = false
                 val blockedForegroundApp = foregroundAppWithBaseHandlings.find { (foregroundApp, foregroundAppBaseHandling) ->
                     // @tag:app-allowance
                     val appAllowed = AppAllowance.activeUntil(
@@ -438,6 +440,7 @@ class BackgroundTaskLogic(val appLogic: AppLogic) {
                             ) != AppRuleCheck.Verdict.Open
 
                     blockedOnlyByAppRule = byAppRule && !noCategoryBlocking && !byCategoryBlocking
+                    blockedForNoCategory = noCategoryBlocking
                     noCategoryBlocking || byCategoryBlocking || byAppRule
                 }?.first
 
@@ -908,7 +911,9 @@ class BackgroundTaskLogic(val appLogic: AppLogic) {
                     openLockscreen(
                             blockedAppPackageName = blockedForegroundApp.packageName,
                             blockedAppActivityName = blockedForegroundApp.activityName,
-                            onlyNewLockScreen = blockedOnlyByAppRule,
+                            // the new lock screen lets the child ask for an unsorted app (CloseReason.NewApp)
+                            // @tag:new-app
+                            onlyNewLockScreen = blockedOnlyByAppRule || blockedForNoCategory,
                             enableSoftBlocking = deviceRelatedData.experimentalFlags and ExperimentalFlags.ENABLE_SOFT_BLOCKING == ExperimentalFlags.ENABLE_SOFT_BLOCKING
                     )
                 } else {
