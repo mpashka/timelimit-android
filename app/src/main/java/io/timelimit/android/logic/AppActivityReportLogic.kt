@@ -15,7 +15,8 @@ import io.timelimit.android.coroutines.executeAndWait
 import io.timelimit.android.coroutines.runAsyncExpectForever
 import io.timelimit.android.data.model.UserType
 import io.timelimit.android.data.model.derived.DeviceAndUserRelatedData
-import io.timelimit.android.logic.blockingreason.AppBaseHandling
+import io.timelimit.android.data.model.derived.UserRelatedData
+import io.timelimit.android.integration.platform.android.AndroidIntegrationApps
 import io.timelimit.android.sync.actions.AppLogicAction
 import io.timelimit.android.sync.actions.ForgetNewAppAction
 import io.timelimit.android.sync.actions.ReportAppIconsAction
@@ -30,7 +31,7 @@ import java.time.LocalDate
 
 /**
  * Tells the server once a minute what the child's tablet does: time per app today (SET_APP_USAGE),
- * the app in the foreground (SET_FOREGROUND_APP), apps closed until a parent decides (REPORT_NEW_APP)
+ * the app in the foreground (SET_FOREGROUND_APP), installed apps the parent has not sorted yet (REPORT_NEW_APP)
  * and, once per app version, its icon and name (REPORT_APP_ICONS), docs/specification/protocol-new-ui.md, sections 4–6, 9.
  */
 // @tag:app-usage @tag:new-app @tag:device-state @tag:app-icon
@@ -70,6 +71,21 @@ class AppActivityReportLogic(private val appLogic: AppLogic) {
             current.filter { (packageName, versionCode) -> sentIconKey(packageName, versionCode) !in sent }.keys.toList()
 
         fun sentIconKey(packageName: String, versionCode: Long) = "$packageName:$versionCode"
+
+        // the category for not assigned apps does not count: it would hide a new app from the parent, not sort it;
+        // packages without a launcher icon count too, a service the child installs is closed all the same
+        // @tag:new-app
+        fun newAppsToReport(installed: Collection<String>, user: UserRelatedData, deviceId: String, isSystemImageApp: (String) -> Boolean): Set<String> {
+            fun hasCategory(packageName: String) =
+                user.findCategoryAppTryDeviceSpecificFirst(packageName, null, deviceId)?.categoryId?.let { it in user.categoryById } == true
+
+            val systemImageSorted = hasCategory(DummyApps.NOT_ASSIGNED_SYSTEM_IMAGE_APP)
+
+            return installed.filter { packageName ->
+                !hasCategory(packageName) &&
+                        !(systemImageSorted && isSystemImageApp(packageName))
+            }.toSet()
+        }
     }
 
     @Volatile
@@ -171,28 +187,23 @@ class AppActivityReportLogic(private val appLogic: AppLogic) {
         }
     }
 
+    // @tag:new-app
     private suspend fun reportNewApps(data: DeviceAndUserRelatedData) {
         val context = appLogic.context
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val reported = prefs.getStringSet(KEY_NEW_APPS, emptySet())!!.toSet()
         val user = data.userRelatedData ?: return
         val pm = context.packageManager
+        val platform = appLogic.platformIntegration
 
-        val launchable = launchablePackages()
-        val newApps = launchable.filter { packageName ->
-            packageName != context.packageName && AppBaseHandling.calculate(
-                foregroundAppPackageName = packageName,
-                foregroundAppActivityName = null,
-                pauseForegroundAppBackgroundLoop = false,
-                pauseCounting = false,
-                userRelatedData = user,
-                deviceRelatedData = data.deviceRelatedData,
-                isSystemImageApp = appLogic.platformIntegration.isSystemImageApp(packageName)
-            ) is AppBaseHandling.BlockDueToNoCategory
-        }.toSet()
+        val (installed, newApps) = Threads.backgroundOSInteraction.executeAndWait {
+            val installed = platform.getLocalAppPackageNames().toSet() - context.packageName - AndroidIntegrationApps.ignoredApps.keys
+
+            installed to newAppsToReport(installed, user, data.deviceRelatedData.deviceEntry.id, platform::isSystemImageApp)
+        }
 
         (newApps - reported).forEach { packageName ->
-            val info = pm.getPackageInfo(packageName, 0)
+            val info = try { pm.getPackageInfo(packageName, 0) } catch (ex: PackageManager.NameNotFoundException) { return@forEach }
             val applicationInfo = info.applicationInfo ?: return@forEach
 
             dispatch(ReportNewAppAction(
@@ -203,7 +214,7 @@ class AppActivityReportLogic(private val appLogic: AppLogic) {
             ))
         }
 
-        (reported - launchable).forEach { dispatch(ForgetNewAppAction(it)) }
+        (reported - installed).forEach { dispatch(ForgetNewAppAction(it)) }
 
         prefs.edit().putStringSet(KEY_NEW_APPS, newApps).apply()
     }
