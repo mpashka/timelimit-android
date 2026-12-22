@@ -79,20 +79,22 @@ fun RequestsScreen(child: ChildHome, api: ParentApi, actions: ParentActions) {
 @Composable
 private fun RequestCard(request: ParentRequest, child: ChildHome, api: ParentApi, actions: ParentActions) {
     val colors = LocalChildColors.current
-    var scope by rememberSaveable(request.id) { mutableStateOf(GrantScope.App) }
+    var scope by rememberSaveable(request.id) { mutableStateOf(if (request.app.isWholeCategory) GrantScope.Category else GrantScope.App) }
     val allowed = stringResource(R.string.parent_allowed_done)
     val denied = stringResource(R.string.parent_denied_done)
     val category = request.category
+    val wholeCategory = request.app.isWholeCategory
+    val asked = if (wholeCategory) stringResource(R.string.whole_category, request.app.title) else request.app.title
 
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppIcon(request.app.packageName, request.app.title, 40.dp)
             Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.parent_request_title, child.name, request.app.title), color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.parent_request_title, child.name, asked), color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
-        Text(listOfNotNull(formatClock(request.at), request.tabletName, category?.ref?.title).joinToString(" · "), color = colors.secondary, fontSize = 13.sp)
+        Text(listOfNotNull(formatClock(request.at), request.tabletName, category?.ref?.title.takeUnless { wholeCategory }).joinToString(" · "), color = colors.secondary, fontSize = 13.sp)
         if (request.word.isNotEmpty()) Text("«${request.word}»", color = colors.text, fontSize = 16.sp)
-        Text(stringResource(R.string.parent_app_today, request.app.title, formatDuration(request.appToday ?: 0)), color = colors.secondary, fontSize = 14.sp)
+        if (!wholeCategory) Text(stringResource(R.string.parent_app_today, request.app.title, formatDuration(request.appToday ?: 0)), color = colors.secondary, fontSize = 14.sp)
         category?.let {
             Text(
                 it.limit?.let { limit -> stringResource(R.string.parent_category_today_of, it.ref.title, formatDuration(it.usedToday), formatDuration(limit)) }
@@ -102,21 +104,21 @@ private fun RequestCard(request: ParentRequest, child: ChildHome, api: ParentApi
         }
         request.rule?.let { ruleText(it) }?.let { Text(stringResource(R.string.parent_why_closed, request.app.title + " — " + it), color = colors.closed, fontSize = 14.sp) }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (!wholeCategory) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ScopeButton(request.app.title, scope == GrantScope.App, true) { scope = GrantScope.App }
             ScopeButton(
                 stringResource(R.string.parent_all_category, category?.ref?.title ?: stringResource(R.string.child_no_category)),
                 scope == GrantScope.Category, category != null
             ) { scope = GrantScope.Category }
         }
-        if (category == null) Text(stringResource(R.string.parent_no_category_why), color = colors.secondary, fontSize = 13.sp)
+        if (category == null && !wholeCategory) Text(stringResource(R.string.parent_no_category_why), color = colors.secondary, fontSize = 13.sp)
 
         listOf(
             formatDuration(15 * MINUTE) to child.now + 15 * MINUTE,
             formatDuration(30 * MINUTE) to child.now + 30 * MINUTE,
             formatDuration(60 * MINUTE) to child.now + 60 * MINUTE,
             stringResource(R.string.child_grant_day_end) to child.dayEnd,
-        ).filter { it.second > child.now }.forEach { (label, until) ->
+        ).filter { it.second > child.now && (category != null || !wholeCategory) }.forEach { (label, until) ->
             Button(onClick = {
                 val what = if (scope == GrantScope.App) request.app.title else category?.ref?.title ?: ""
                 actions(allowed.format(what, formatClock(until))) { api.answer(request.id, scope, until) }
@@ -124,7 +126,7 @@ private fun RequestCard(request: ParentRequest, child: ChildHome, api: ParentApi
                 Text("$label — ${stringResource(R.string.child_until, formatClock(until))}")
             }
         }
-        OutlinedButton(onClick = { actions(denied.format(request.app.title)) { api.deny(request.id) } }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { actions(denied.format(asked)) { api.deny(request.id) } }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.parent_deny), color = colors.refused)
         }
         Spacer(Modifier.height(2.dp))

@@ -20,5 +20,7 @@ class CategoryChain(user: UserRelatedData, categoryId: String, cache: CategoryHa
 
     val remaining: Long? = tighter?.second ?: own.remainingTime?.includingExtraTime
     val limitedBy: String? = tighter?.first
-    val closedNow: Boolean = own.shouldBlockActivities || ancestors.any { cache.get(it.category.id).shouldBlockActivities }
+    private val closedByAncestor = ancestors.any { cache.get(it.category.id).shouldBlockActivities }
+    val closedNow: Boolean = own.shouldBlockActivities || closedByAncestor
+    val closedOnlyByItself: Boolean = own.shouldBlockActivities && !closedByAncestor
 }

@@ -2,14 +2,16 @@ package io.timelimit.android.child
 
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import io.timelimit.android.R
+import io.timelimit.android.async.Threads
+import io.timelimit.android.coroutines.executeAndWait
 import io.timelimit.android.data.model.ChildRequestAnswer
 import io.timelimit.android.integration.platform.android.NotificationChannels
 import io.timelimit.android.integration.platform.android.NotificationIds
 import io.timelimit.android.integration.platform.android.PendingIntentIds
+import io.timelimit.android.logic.AppLogic
 import io.timelimit.android.sync.ApplyServerDataStatus
 import io.timelimit.ui.child.formatClock
 import io.timelimit.ui.R as UiR
@@ -17,7 +19,9 @@ import io.timelimit.ui.R as UiR
 /** C3·в: the answer to a request of this tablet, wherever the child is now. */
 // @tag:new-ui @tag:child-request
 object RequestOutcomeNotification {
-    fun show(context: Context, answered: List<ApplyServerDataStatus.AnsweredRequest>) {
+    suspend fun show(logic: AppLogic, answered: List<ApplyServerDataStatus.AnsweredRequest>) {
+        val context = logic.context
+
         if (answered.isEmpty() || !UiChoice.isNew(context)) return
 
         val manager = context.getSystemService<NotificationManager>() ?: return
@@ -25,7 +29,7 @@ object RequestOutcomeNotification {
 
         answered.filter { it.ownDevice }.forEach { (request, parentName) ->
             val answer = request.answer ?: return@forEach
-            val title = context.packageManager.runCatching {
+            val title = if (request.isForCategory) logic.categoryTitle(request.categoryId) else context.packageManager.runCatching {
                 getApplicationLabel(getApplicationInfo(request.packageName, 0)).toString()
             }.getOrDefault(request.packageName)
             val allowed = answer.kind != ChildRequestAnswer.KIND_DENY
@@ -62,4 +66,8 @@ object RequestOutcomeNotification {
             manager.notify(request.id, NotificationIds.REQUEST_OUTCOME, notification)
         }
     }
+}
+
+internal suspend fun AppLogic.categoryTitle(categoryId: String): String = Threads.database.executeAndWait {
+    database.category().getCategoryByIdSync(categoryId)?.title ?: ""
 }

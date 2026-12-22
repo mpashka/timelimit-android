@@ -275,7 +275,7 @@ class SyncUtil (private val logic: AppLogic) {
         val serverResponse = server.api.pullChanges(server.deviceAuthToken, currentStatus)
         val applyResult = ApplyServerDataStatus.applyServerDataStatusCoroutine(serverResponse, logic.database, logic.platformIntegration)
         ApplyServerDataStatus.postNotifications(applyResult, logic.platformIntegration)
-        RequestOutcomeNotification.show(logic.context, applyResult.answeredRequests) // @tag:child-request
+        RequestOutcomeNotification.show(logic, applyResult.answeredRequests) // @tag:child-request
         ParentRequestNotification.show(logic, applyResult.newRequests, applyResult.answeredRequests) // @tag:child-request
         serverResponse.deviceStates?.let { logic.deviceStates.value = it } // @tag:device-state
         val cryptoResult = CryptoSyncLogic.postPullHook(logic.database, serverResponse.pendingKeyRequests, serverResponse.keyResponses)

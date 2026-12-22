@@ -7,6 +7,7 @@ import io.timelimit.android.data.IdGenerator
 import io.timelimit.android.data.extensions.sortedCategories
 import io.timelimit.android.data.model.AppAllowance
 import io.timelimit.android.data.model.TimeLimitRule
+import io.timelimit.android.data.model.ChildRequest
 import io.timelimit.android.data.model.ChildRequestAnswer
 import io.timelimit.android.data.model.Device
 import io.timelimit.android.data.model.User
@@ -228,6 +229,9 @@ class ParentApiOverLogic(private val logic: AppLogic) : ParentApi {
 
         fun app(packageName: String) = App(packageName, titles[packageName] ?: child.newApps.find { it.packageName == packageName }?.title
             ?: remote[packageName]?.title?.takeIf { it.isNotEmpty() } ?: packageName)
+        // @tag:child-request
+        fun asked(request: ChildRequest) = if (request.isForCategory) App.wholeCategory(data.categoryById[request.categoryId]?.category?.title ?: "")
+        else app(request.packageName)
         fun tabletName(deviceId: String) = devices.find { it.id == deviceId }?.name
 
         val cache = CategoryHandlingCache().apply {
@@ -332,7 +336,7 @@ class ParentApiOverLogic(private val logic: AppLogic) : ParentApi {
 
                 ParentRequest(
                     id = request.id,
-                    app = app(request.packageName),
+                    app = asked(request),
                     at = request.createdAt,
                     tabletName = tabletName(request.deviceId),
                     word = request.word,
@@ -344,7 +348,7 @@ class ParentApiOverLogic(private val logic: AppLogic) : ParentApi {
         val todayStart = today.atStartOfDay(zone).toInstant().toEpochMilli()
         val answered = child.childRequests.mapNotNull { request ->
             request.answer?.takeIf { it.at >= todayStart }?.let {
-                AnsweredLine(app(request.packageName), it.at, it.kind != ChildRequestAnswer.KIND_DENY, it.until)
+                AnsweredLine(asked(request), it.at, it.kind != ChildRequestAnswer.KIND_DENY, it.until)
             }
         }.sortedByDescending { it.at }
 

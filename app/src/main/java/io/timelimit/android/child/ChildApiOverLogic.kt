@@ -29,6 +29,7 @@ import io.timelimit.android.sync.actions.GrantByParentCodeAction
 import io.timelimit.android.sync.actions.apply.ApplyActionUtil
 import io.timelimit.api.App
 import io.timelimit.api.AppAccess
+import io.timelimit.api.CategoryClosed
 import io.timelimit.api.CategoryToday
 import io.timelimit.api.ChildApi
 import io.timelimit.api.CloseReason
@@ -73,8 +74,8 @@ class ChildApiOverLogic(private val logic: AppLogic) : ChildApi {
         computeAccess(data, users, packageName)
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
-    override val today: Flow<Today> = combine(userAndDevice, tick) { data, _ ->
-        computeToday(data)
+    override val today: Flow<Today> = combine(userAndDevice, users, tick) { data, users, _ ->
+        computeToday(data, users)
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     // ponytail: every launchable app is recomputed on each tick, fine for a tablet's hundred apps
@@ -106,6 +107,13 @@ class ChildApiOverLogic(private val logic: AppLogic) : ChildApi {
         val categoryId = user.effectiveCategoryApps(data.deviceRelatedData.deviceEntry.id)
             .firstOrNull { it.appSpecifier.packageName == packageName }?.categoryId ?: ""
 
+        sendRequest(packageName, categoryId, word)
+    }
+
+    // @tag:child-request
+    override suspend fun askCategory(categoryId: String, word: String) = sendRequest("", categoryId, word)
+
+    private suspend fun sendRequest(packageName: String, categoryId: String, word: String) {
         ApplyActionUtil.applyAppLogicAction(
             action = CreateChildRequestAction(IdGenerator.generateId(), packageName, categoryId, word.take(CreateChildRequestAction.MAX_WORD_LENGTH)),
             appLogic = logic,
@@ -334,7 +342,7 @@ class ChildApiOverLogic(private val logic: AppLogic) : ChildApi {
     }
 
     // @tag:category-limits
-    private fun computeToday(data: DeviceAndUserRelatedData?): Today {
+    private fun computeToday(data: DeviceAndUserRelatedData?, users: List<User>): Today {
         val time = now()
         val user = data?.userRelatedData
 
@@ -343,7 +351,13 @@ class ChildApiOverLogic(private val logic: AppLogic) : ChildApi {
         val categoryApps = user.effectiveCategoryApps(data.deviceRelatedData.deviceEntry.id)
 
         val waiting = ChildRequestStates.waiting(user.user.childRequests, time.timeInMillis)
-            .map { WaitingRequest(app(it.packageName), it.createdAt) }
+            .mapNotNull { request ->
+                val asked = if (request.isForCategory) user.categoryById[request.categoryId]?.category?.title?.let { App.wholeCategory(it) }
+                else app(request.packageName)
+
+                asked?.let { WaitingRequest(it, request.createdAt) }
+            }
+        val parentName = { id: String -> users.find { it.id == id }?.name ?: "" }
         val cache = handlingCache(data, user, time, null)
         val nowMinute = getMinuteOfWeek(time.timeInMillis, user.timeZone)
         val minuteStart = time.timeInMillis - time.timeInMillis % MINUTE
@@ -365,6 +379,7 @@ class ChildApiOverLogic(private val logic: AppLogic) : ChildApi {
             val limits = limits(category, time.timeInMillis, user.timeZone)
 
             CategoryToday(
+                id = category.category.id,
                 title = category.category.title,
                 remaining = chain.remaining,
                 closedNow = chain.closedNow,
@@ -376,6 +391,14 @@ class ChildApiOverLogic(private val logic: AppLogic) : ChildApi {
                 closedApps = ruleClosed,
                 usedToday = limits.usedToday,
                 dayLimit = limits.dayLimit,
+                // @tag:child-request
+                closed = if (!chain.closedOnlyByItself) null else cache.get(category.category.id).let { handling ->
+                    CategoryClosed(
+                        reason = closeReason(handling, time.timeInMillis),
+                        opensAt = opensAt(handling, time.timeInMillis, user.timeZone),
+                        request = ChildRequestStates.forCategory(user.user.childRequests, category.category.id, time.timeInMillis, parentName),
+                    )
+                },
             )
         }
         val nextMode = user.categories
@@ -398,8 +421,14 @@ class ChildApiOverLogic(private val logic: AppLogic) : ChildApi {
 object ChildRequestStates {
     private const val SHOW_OUTCOME = 60 * 60 * 1000L
 
-    fun forApp(requests: List<ChildRequest>, packageName: String, now: Long, parentName: (String) -> String): Request {
-        val latest = requests.filter { it.packageName == packageName }.maxByOrNull { it.createdAt } ?: return Request.None
+    fun forApp(requests: List<ChildRequest>, packageName: String, now: Long, parentName: (String) -> String): Request =
+        latest(requests.filter { it.packageName == packageName }, now, parentName)
+
+    fun forCategory(requests: List<ChildRequest>, categoryId: String, now: Long, parentName: (String) -> String): Request =
+        latest(requests.filter { it.isForCategory && it.categoryId == categoryId }, now, parentName)
+
+    private fun latest(requests: List<ChildRequest>, now: Long, parentName: (String) -> String): Request {
+        val latest = requests.maxByOrNull { it.createdAt } ?: return Request.None
         val answer = latest.answer
 
         return when {

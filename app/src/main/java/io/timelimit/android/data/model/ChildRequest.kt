@@ -23,6 +23,8 @@ data class ChildRequest(
     val answer: ChildRequestAnswer?,
     val pending: Boolean = false,
 ) {
+    val isForCategory: Boolean get() = packageName.isEmpty()
+
     companion object {
         const val LIFETIME = 30 * 60 * 1000L
     }

@@ -31,6 +31,7 @@ import io.timelimit.ui.R as UiR
 object ParentRequestNotification {
     private const val EXTRA_REQUEST_ID = "request"
     private const val EXTRA_MINUTES = "minutes"
+    private const val EXTRA_SCOPE = "scope"
     private const val DENY = 0
 
     suspend fun show(logic: AppLogic, new: List<ApplyServerDataStatus.NewRequest>, answered: List<ApplyServerDataStatus.AnsweredRequest>) {
@@ -57,12 +58,14 @@ object ParentRequestNotification {
                 0, context.getString(label),
                 PendingIntent.getBroadcast(
                     context, PendingIntentIds.PARENT_REQUEST_ANSWER + code * 1000 + Math.floorMod(request.id.hashCode(), 1000),
-                    Intent(context, AnswerReceiver::class.java).putExtra(EXTRA_REQUEST_ID, request.id).putExtra(EXTRA_MINUTES, minutes),
+                    Intent(context, AnswerReceiver::class.java).putExtra(EXTRA_REQUEST_ID, request.id).putExtra(EXTRA_MINUTES, minutes)
+                        .putExtra(EXTRA_SCOPE, (if (request.isForCategory) GrantScope.Category else GrantScope.App).name),
                     PendingIntentIds.PENDING_INTENT_FLAGS
                 )
             )
 
-            val appTitle = Threads.database.executeAndWait {
+            val asked = if (request.isForCategory) context.getString(UiR.string.whole_category, logic.categoryTitle(request.categoryId))
+            else Threads.database.executeAndWait {
                 logic.database.app().getAppsByPackageNameSync(request.packageName).firstOrNull()?.title
             } ?: child.newApps.find { it.packageName == request.packageName }?.title ?: request.packageName
 
@@ -70,7 +73,7 @@ object ParentRequestNotification {
                 request.id, NotificationIds.PARENT_REQUEST,
                 NotificationCompat.Builder(context, NotificationChannels.TIME_WARNING)
                     .setSmallIcon(R.drawable.ic_stat_timelapse)
-                    .setContentTitle(context.getString(UiR.string.parent_request_title, child.name, appTitle))
+                    .setContentTitle(context.getString(UiR.string.parent_request_title, child.name, asked))
                     .setContentText(listOfNotNull(
                         request.word.takeIf { it.isNotEmpty() }?.let { "«$it»" },
                         deviceNames[request.deviceId]
@@ -93,6 +96,8 @@ object ParentRequestNotification {
         override fun onReceive(context: Context, intent: Intent) {
             val requestId = intent.getStringExtra(EXTRA_REQUEST_ID) ?: return
             val minutes = intent.getIntExtra(EXTRA_MINUTES, DENY)
+            // a notification of the previous version carries no scope: it was only for apps
+            val scope = intent.getStringExtra(EXTRA_SCOPE)?.let { GrantScope.valueOf(it) } ?: GrantScope.App
             val pending = goAsync()
 
             context.getSystemService<NotificationManager>()?.cancel(requestId, NotificationIds.PARENT_REQUEST)
@@ -102,7 +107,7 @@ object ParentRequestNotification {
                     val api = ParentApiOverLogic.with(context)
 
                     if (minutes == DENY) api.deny(requestId)
-                    else api.answer(requestId, GrantScope.App, System.currentTimeMillis() + minutes * 60_000L)
+                    else api.answer(requestId, scope, System.currentTimeMillis() + minutes * 60_000L)
                 } finally {
                     pending.finish()
                 }

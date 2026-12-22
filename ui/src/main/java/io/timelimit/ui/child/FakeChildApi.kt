@@ -49,10 +49,10 @@ class FakeChildApi : ChildApi {
         val exampleToday = Today(
             now = NOW,
             categories = listOf(
-                CategoryToday("Игры", 18 * MINUTE, false, listOf(minecraft, brawlStars, roblox), WeekLimit(260 * MINUTE, 300 * MINUTE), usedToday = 72 * MINUTE, dayLimit = 90 * MINUTE),
-                CategoryToday("Видео", 22 * MINUTE, false, listOf(youtube), null, usedToday = 38 * MINUTE, dayLimit = 60 * MINUTE),
-                CategoryToday("Учёба", null, false, listOf(duolingo, uchiru), null, usedToday = 25 * MINUTE),
-                CategoryToday("Всегда можно", null, false, listOf(chrome, camera), null),
+                CategoryToday("gAm3s1", "Игры", 18 * MINUTE, false, listOf(minecraft, brawlStars, roblox), WeekLimit(260 * MINUTE, 300 * MINUTE), usedToday = 72 * MINUTE, dayLimit = 90 * MINUTE),
+                CategoryToday("v1de0s", "Видео", 22 * MINUTE, false, listOf(youtube), null, usedToday = 38 * MINUTE, dayLimit = 60 * MINUTE),
+                CategoryToday("stUdy1", "Учёба", null, false, listOf(duolingo, uchiru), null, usedToday = 25 * MINUTE),
+                CategoryToday("a1ways", "Всегда можно", null, false, listOf(chrome, camera), null),
             ),
             waiting = listOf(WaitingRequest(roblox, NOW - 6 * MINUTE)),
             nextMode = ModeWindow(ModeKind.Sleep, NOW + 160 * MINUTE, NOW + 760 * MINUTE),
@@ -76,6 +76,8 @@ class FakeChildApi : ChildApi {
     override suspend fun ask(packageName: String, word: String) {
         request.value = Request.Sent(System.currentTimeMillis(), word)
     }
+
+    override suspend fun askCategory(categoryId: String, word: String) {}
 
     override suspend fun checkParentCode(code: String): ParentCode? = if (code == "417000") ParentCode(code, 0) else null
 

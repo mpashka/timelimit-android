@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.timelimit.api.App
 import io.timelimit.api.AppAccess
+import io.timelimit.api.CategoryClosed
 import io.timelimit.api.CategoryToday
 import io.timelimit.api.ChildApi
 import io.timelimit.api.Request
@@ -236,12 +237,19 @@ private fun AskTab(
                 val sectionKey = today.categories.indexOf(section.category).toString()
 
                 item(sectionKey) {
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            section.category?.title ?: stringResource(R.string.child_new_apps),
-                            color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)
-                        )
-                        section.category?.let { Text(it.state(), color = it.accent(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+                    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                section.category?.title ?: stringResource(R.string.child_new_apps),
+                                color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)
+                            )
+                            section.category?.let { Text(it.state(), color = it.accent(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+                        }
+                        section.category?.let { category ->
+                            category.closed?.takeIf { it.reason.canAsk }?.let {
+                                AskCategory(category, it, api, open == sectionKey) { open = if (open == sectionKey) null else sectionKey }
+                            }
+                        }
                     }
                 }
                 items(section.apps, key = { "$sectionKey/${it.app.packageName}" }) { access ->
@@ -261,6 +269,30 @@ private fun AskTab(
                 }
             }
         }
+    }
+}
+
+/** В3·б of docs/specification/mockups/child.html: one request for every app of the closed category. */
+// @tag:child-request
+@Composable
+private fun AskCategory(category: CategoryToday, closed: CategoryClosed, api: ChildApi, open: Boolean, onClick: () -> Unit) {
+    val colors = LocalChildColors.current
+    val scope = rememberCoroutineScope()
+    val waiting = closed.request is Request.Sent || closed.request is Request.Sending
+
+    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(
+            stringResource(if (waiting) R.string.child_ask_is_waiting else R.string.child_ask_category),
+            color = if (waiting) colors.secondary else colors.action, fontSize = 16.sp, fontWeight = FontWeight.SemiBold
+        )
+    }
+    if (open) Column(
+        Modifier.fillMaxWidth().clip(cardShape).background(colors.surface).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(reasonText(closed.reason, category.title, category.title, closed.opensAt), color = colors.text, fontSize = 18.sp)
+        Text(stringResource(R.string.child_ask_category_hint, category.title), color = colors.secondary, fontSize = 16.sp)
+        RequestPane(closed.request, rememberNow()) { word -> scope.launch { api.askCategory(category.id, word) } }
     }
 }
 

@@ -684,7 +684,9 @@ data class CreateChildRequestAction(val requestId: String, val packageName: Stri
     init {
         IdGenerator.assertIdValid(requestId)
         if (categoryId.isNotEmpty()) IdGenerator.assertIdValid(categoryId)
-        if (packageName.isEmpty() || packageName.length > 256) throw IllegalArgumentException()
+        // an empty packageName asks for the whole category
+        if (packageName.isEmpty() && categoryId.isEmpty()) throw IllegalArgumentException()
+        if (packageName.length > 256) throw IllegalArgumentException()
         if (word.length > MAX_WORD_LENGTH) throw IllegalArgumentException()
     }
 

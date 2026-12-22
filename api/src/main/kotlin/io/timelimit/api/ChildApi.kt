@@ -19,6 +19,9 @@ interface ChildApi {
     // @tag:child-request
     suspend fun ask(packageName: String, word: String)
 
+    // @tag:child-request
+    suspend fun askCategory(categoryId: String, word: String)
+
     /** null — the code does not match (it changes every 30 s). */
     // @tag:parent-code
     suspend fun checkParentCode(code: String): ParentCode?
@@ -38,7 +41,15 @@ enum class GrantScope { App, Category }
  */
 data class GrantChoice(val categoryTitle: String?, val dayEnd: Long)
 
-data class App(val packageName: String, val title: String)
+data class App(val packageName: String, val title: String) {
+    /** What a request asks for, when it is a category and not an app: [title] is the category's. */
+    // @tag:child-request
+    val isWholeCategory: Boolean get() = packageName.isEmpty()
+
+    companion object {
+        fun wholeCategory(title: String) = App("", title)
+    }
+}
 
 sealed interface AppAccess {
     val app: App
@@ -106,6 +117,7 @@ data class Today(
 )
 
 data class CategoryToday(
+    val id: String,
     val title: String,
     /** null — no limit */
     val remaining: Long?,
@@ -123,7 +135,14 @@ data class CategoryToday(
     /** null — no day limit today */
     // @tag:category-limits
     val dayLimit: Long? = null,
+    /** null — open, or closed by its parent category: opening this one alone would not help */
+    // @tag:child-request
+    val closed: CategoryClosed? = null,
 )
+
+/** Why the category itself is closed and what became of the child's request for it. */
+// @tag:child-request
+data class CategoryClosed(val reason: CloseReason, val opensAt: Long?, val request: Request)
 
 /** A rule that sums the days it applies to over the current week (perDay off), as used/limit milliseconds. */
 // @tag:category-limits

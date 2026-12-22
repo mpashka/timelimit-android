@@ -293,7 +293,7 @@ internal fun ClosedAppActions(
 
 // @tag:child-request
 @Composable
-private fun RequestPane(request: Request, now: Long, onAsk: (String) -> Unit) {
+internal fun RequestPane(request: Request, now: Long, onAsk: (String) -> Unit) {
     val colors = LocalChildColors.current
     var word by rememberSaveable(request is Request.Expired) {
         mutableStateOf((request as? Request.Expired)?.word ?: "")

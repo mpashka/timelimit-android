@@ -771,6 +771,7 @@ object LocalDatabaseParentActionDispatcher {
                     val now = System.currentTimeMillis()
 
                     if (request.answer != null) throw IllegalStateException("already answered")
+                    if (request.isForCategory && action.answer == ChildRequestAnswer.KIND_APP) throw IllegalArgumentException("asked for a category")
 
                     database.user().updateUserSync(user.copy(
                         childRequests = user.childRequests.map {
