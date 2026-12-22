@@ -76,6 +76,7 @@
     <string name="child_search_nothing">Такого приложения нет</string>
     <string name="child_new_apps">Новые приложения</string>
     <string name="child_ask_category">Попросить всю категорию</string>
+    <string name="child_ask_category_named">Попросить «%s»</string>
     <string name="child_ask_category_hint">Если родитель разрешит, откроются все приложения категории «%s».</string>
     <string name="whole_category">всю категорию «%s»</string>
     <string name="child_ask_is_waiting">просьба ждёт</string>

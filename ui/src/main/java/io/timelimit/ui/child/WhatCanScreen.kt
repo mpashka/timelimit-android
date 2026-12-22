@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -280,7 +281,7 @@ private fun AskCategory(category: CategoryToday, closed: CategoryClosed, api: Ch
     val scope = rememberCoroutineScope()
     val waiting = closed.request is Request.Sent || closed.request is Request.Sending
 
-    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
+    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) {
         Text(
             stringResource(if (waiting) R.string.child_ask_is_waiting else R.string.child_ask_category),
             color = if (waiting) colors.secondary else colors.action, fontSize = 16.sp, fontWeight = FontWeight.SemiBold
@@ -292,7 +293,7 @@ private fun AskCategory(category: CategoryToday, closed: CategoryClosed, api: Ch
     ) {
         Text(reasonText(closed.reason, category.title, category.title, closed.opensAt), color = colors.text, fontSize = 18.sp)
         Text(stringResource(R.string.child_ask_category_hint, category.title), color = colors.secondary, fontSize = 16.sp)
-        RequestPane(closed.request, rememberNow()) { word -> scope.launch { api.askCategory(category.id, word) } }
+        RequestPane(closed.request, rememberNow(), stringResource(R.string.child_ask_category_named, category.title)) { word -> scope.launch { api.askCategory(category.id, word) } }
     }
 }
 

@@ -273,7 +273,7 @@ internal fun ClosedAppActions(
     val context = LocalContext.current
     val reason = access.reason
 
-    if (reason.canAsk) RequestPane(access.request, now, onAsk)
+    if (reason.canAsk) RequestPane(access.request, now, onAsk = onAsk)
 
     if (reason.needsWifi) Button(
         onClick = { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
@@ -293,14 +293,14 @@ internal fun ClosedAppActions(
 
 // @tag:child-request
 @Composable
-internal fun RequestPane(request: Request, now: Long, onAsk: (String) -> Unit) {
+internal fun RequestPane(request: Request, now: Long, askLabel: String = stringResource(R.string.child_ask), onAsk: (String) -> Unit) {
     val colors = LocalChildColors.current
     var word by rememberSaveable(request is Request.Expired) {
         mutableStateOf((request as? Request.Expired)?.word ?: "")
     }
 
     @Composable
-    fun wordAndButton(label: Int) {
+    fun wordAndButton(label: String) {
         OutlinedTextField(
             value = word,
             onValueChange = { word = it.take(100) },
@@ -310,7 +310,7 @@ internal fun RequestPane(request: Request, now: Long, onAsk: (String) -> Unit) {
         )
         Spacer(Modifier.height(12.dp))
         Button(onClick = { onAsk(word.trim()) }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-            Text(stringResource(label), fontSize = 18.sp)
+            Text(label, fontSize = 18.sp)
         }
     }
 
@@ -330,7 +330,7 @@ internal fun RequestPane(request: Request, now: Long, onAsk: (String) -> Unit) {
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when (request) {
-            Request.None -> wordAndButton(R.string.child_ask)
+            Request.None -> wordAndButton(askLabel)
             is Request.Sending -> {
                 Text(stringResource(R.string.child_request_sending), color = colors.text, fontSize = 18.sp)
                 quoted(request.word)
@@ -346,13 +346,13 @@ internal fun RequestPane(request: Request, now: Long, onAsk: (String) -> Unit) {
                 Text(stringResource(R.string.child_request_refused, formatClock(request.at)), color = colors.refused, fontSize = 18.sp)
                 request.parentWord?.let { Text("${request.parentName}: $it", color = colors.text, fontSize = 16.sp) }
                 if (now < request.askAgainAt) disabledButton(stringResource(R.string.child_ask_again_from, formatClock(request.askAgainAt)))
-                else wordAndButton(R.string.child_ask_again)
+                else wordAndButton(stringResource(R.string.child_ask_again))
             }
             is Request.Expired -> {
                 Text(stringResource(R.string.child_request_expired), color = colors.text, fontSize = 18.sp)
                 Text(stringResource(R.string.child_request_expired_hint), color = colors.secondary, fontSize = 14.sp)
                 Spacer(Modifier.height(8.dp))
-                wordAndButton(R.string.child_ask_again)
+                wordAndButton(stringResource(R.string.child_ask_again))
             }
         }
     }
