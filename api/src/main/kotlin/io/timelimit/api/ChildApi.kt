@@ -101,6 +101,8 @@ data class Today(
     val categories: List<CategoryToday>,
     val waiting: List<WaitingRequest>,
     val nextMode: ModeWindow?,
+    /** a child category spends the time of its parent too, so only the top ones are summed */
+    val usedToday: Long = 0,
 )
 
 data class CategoryToday(
@@ -116,6 +118,11 @@ data class CategoryToday(
     /** packages of [apps] closed by their own rule while the category is open */
     // @tag:app-rule
     val closedApps: Set<String> = emptySet(),
+    /** on all tablets of the child */
+    val usedToday: Long = 0,
+    /** null — no day limit today */
+    // @tag:category-limits
+    val dayLimit: Long? = null,
 )
 
 /** A rule that sums the days it applies to over the current week (perDay off), as used/limit milliseconds. */

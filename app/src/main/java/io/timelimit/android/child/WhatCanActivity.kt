@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.timelimit.android.ui.IsAppInForeground
+import io.timelimit.android.ui.lock.LockActivity
 import io.timelimit.ui.child.WhatCanScreen
 
 // @tag:new-ui
@@ -23,11 +24,19 @@ class WhatCanActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val openUpstream = { packageName: String -> LockActivity.start(this, packageName, null) }
+        val useThisDevice = useThisDeviceAction()
+
         setContent {
             WhatCanScreen(
                 api = ChildApiOverLogic.with(this),
                 openParent = { startActivity(UiChoice.oldMainIntent(this)) },
-                askFor = { ChildLockActivity.start(this, it.packageName) }
+                launch = { app ->
+                    packageManager.getLaunchIntentForPackage(app.packageName)
+                        ?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                },
+                onParentNearby = openUpstream,
+                onUseThisDevice = { packageName -> useThisDevice { openUpstream(packageName) } },
             )
         }
     }

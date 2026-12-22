@@ -419,8 +419,7 @@ class ParentApiOverLogic(private val logic: AppLogic) : ParentApi {
             depth = depth,
             parentId = parentId,
             remaining = chain.remaining,
-            usedToday = category.usedTimes.filter { it.dayOfEpoch == todayEpoch && it.startTimeOfDay == 0 && it.endTimeOfDay == 24 * 60 - 1 }
-                .sumOf { it.usedMillis },
+            usedToday = limits.usedToday,
             limit = limits.dayLimit,
             week = limits.week,
             dailyLimit = dailyLimitOf(category.rules),

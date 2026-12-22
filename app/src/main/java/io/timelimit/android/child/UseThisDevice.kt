@@ -1,14 +1,21 @@
 package io.timelimit.android.child
 
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import io.timelimit.android.logic.AppLogic
+import io.timelimit.android.logic.DefaultAppLogic
 import io.timelimit.android.sync.network.UpdatePrimaryDeviceRequest
 import io.timelimit.android.sync.network.UpdatePrimaryDeviceRequestType
 import io.timelimit.android.sync.network.UpdatePrimaryDeviceResponseType
+import io.timelimit.ui.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 
 enum class UseThisDeviceResult { Done, NeedsParent, OtherDeviceKeepsIt }
 
@@ -51,4 +58,31 @@ suspend fun useThisDevice(logic: AppLogic): UseThisDeviceResult {
         }
     }
     return UseThisDeviceResult.OtherDeviceKeepsIt
+}
+
+/** The tap on "Играть на этом планшете" of a child's screen. */
+// ponytail: no progress while the server answers — the screen turns to "open" by itself on success
+fun ComponentActivity.useThisDeviceAction(): (openUpstream: () -> Unit) -> Unit {
+    val logic = DefaultAppLogic.with(this)
+    var switching = false
+    fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    return { openUpstream ->
+        if (!switching) {
+            switching = true
+            lifecycleScope.launch {
+                try {
+                    when (useThisDevice(logic)) {
+                        UseThisDeviceResult.Done -> {}
+                        UseThisDeviceResult.NeedsParent -> openUpstream()
+                        UseThisDeviceResult.OtherDeviceKeepsIt -> toast(R.string.child_use_this_device_busy)
+                    }
+                } catch (_: IOException) {
+                    toast(R.string.child_use_this_device_offline)
+                } finally {
+                    switching = false
+                }
+            }
+        }
+    }
 }

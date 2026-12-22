@@ -362,6 +362,7 @@ class ChildApiOverLogic(private val logic: AppLogic) : ChildApi {
 
         val categories = user.sortedCategories().map { (_, category) ->
             val chain = CategoryChain(user, category.category.id, cache)
+            val limits = limits(category, time.timeInMillis, user.timeZone)
 
             CategoryToday(
                 title = category.category.title,
@@ -370,9 +371,11 @@ class ChildApiOverLogic(private val logic: AppLogic) : ChildApi {
                 apps = appsByCategory[category.category.id].orEmpty().distinct()
                     .sortedByDescending { ruleClosed.contains(it) }
                     .mapNotNull { packageName -> logic.platformIntegration.getLocalAppTitle(packageName)?.let { App(packageName, it) } },
-                week = limits(category, time.timeInMillis, user.timeZone).week,
+                week = limits.week,
                 limitedBy = chain.limitedBy,
                 closedApps = ruleClosed,
+                usedToday = limits.usedToday,
+                dayLimit = limits.dayLimit,
             )
         }
         val nextMode = user.categories
@@ -383,7 +386,10 @@ class ChildApiOverLogic(private val logic: AppLogic) : ChildApi {
                 ModeWindow(Schedules.kindAt(category, nowMinute + start)?.toApi(), minuteStart + start * MINUTE, minuteStart + (start + length) * MINUTE)
             }
 
-        return Today(time.timeInMillis, categories, waiting, nextMode)
+        val usedToday = user.sortedCategories().filter { (level, _) -> level == 0 }
+            .sumOf { (_, category) -> limits(category, time.timeInMillis, user.timeZone).usedToday }
+
+        return Today(time.timeInMillis, categories, waiting, nextMode, usedToday)
     }
 }
 

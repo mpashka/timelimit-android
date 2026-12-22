@@ -17,6 +17,10 @@ class CategoryLimits(rules: List<TimeLimitRule>, private val usedTimes: List<Use
     }
     private val weekly = today.filter { !it.perDay && it.appliesToMultipleDays && !it.sessionDurationLimitEnabled }
 
+    val usedToday: Long = usedTimes
+        .filter { it.dayOfEpoch == date.dayOfEpoch && it.startTimeOfDay == 0 && it.endTimeOfDay == 24 * 60 - 1 }
+        .sumOf { it.usedMillis }
+
     val dayLimit: Long? = (today - weekly.toSet()).minOfOrNull { it.maximumTimeInMillis.toLong() }
 
     /** The weekly rule with the least time left; null — no weekly rule today. */

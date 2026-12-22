@@ -49,13 +49,14 @@ class FakeChildApi : ChildApi {
         val exampleToday = Today(
             now = NOW,
             categories = listOf(
-                CategoryToday("Игры", 18 * MINUTE, false, listOf(minecraft, brawlStars, roblox), WeekLimit(260 * MINUTE, 300 * MINUTE)),
-                CategoryToday("Видео", 22 * MINUTE, false, listOf(youtube), null),
-                CategoryToday("Учёба", null, false, listOf(duolingo, uchiru), null),
+                CategoryToday("Игры", 18 * MINUTE, false, listOf(minecraft, brawlStars, roblox), WeekLimit(260 * MINUTE, 300 * MINUTE), usedToday = 72 * MINUTE, dayLimit = 90 * MINUTE),
+                CategoryToday("Видео", 22 * MINUTE, false, listOf(youtube), null, usedToday = 38 * MINUTE, dayLimit = 60 * MINUTE),
+                CategoryToday("Учёба", null, false, listOf(duolingo, uchiru), null, usedToday = 25 * MINUTE),
                 CategoryToday("Всегда можно", null, false, listOf(chrome, camera), null),
             ),
             waiting = listOf(WaitingRequest(roblox, NOW - 6 * MINUTE)),
             nextMode = ModeWindow(ModeKind.Sleep, NOW + 160 * MINUTE, NOW + 760 * MINUTE),
+            usedToday = 135 * MINUTE,
         )
 
         // @tag:child-homescreen

@@ -102,7 +102,7 @@ fun AppAccessScreen(
 }
 
 @Composable
-private fun rememberNow(): Long {
+internal fun rememberNow(): Long {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(15_000)
@@ -154,7 +154,7 @@ private fun BigTime(label: String, time: String, color: Color) {
 }
 
 @Composable
-private fun reasonText(reason: CloseReason, category: String, app: String, opensAt: Long?): String = when (reason) {
+internal fun reasonText(reason: CloseReason, category: String, app: String, opensAt: Long?): String = when (reason) {
     CloseReason.LimitOver -> stringResource(R.string.child_reason_limit_over, category)
     CloseReason.WeekLimitOver -> stringResource(R.string.child_reason_week_limit_over, category)
     is CloseReason.ExtraTimeLater -> stringResource(R.string.child_reason_extra_time_later, formatDuration(reason.extraTime))
@@ -185,7 +185,7 @@ private fun daysText(days: Int): String {
     return if (chosen.size <= 1) chosen.joinToString() else chosen.dropLast(1).joinToString(", ") + " и " + chosen.last()
 }
 
-private val CloseReason.canAsk
+internal val CloseReason.canAsk
     get() = when (this) {
         CloseReason.LimitOver, CloseReason.WeekLimitOver, is CloseReason.ExtraTimeLater, is CloseReason.Mode,
         CloseReason.ClosedByParent, CloseReason.NewApp,
@@ -204,7 +204,6 @@ fun ClosedApp(
     onUseThisDevice: () -> Unit,
 ) {
     val colors = LocalChildColors.current
-    val context = LocalContext.current
     val now = rememberNow()
     val reason = access.reason
     val category = access.categoryTitle ?: stringResource(R.string.child_category_fallback)
@@ -257,24 +256,39 @@ fun ClosedApp(
             access.week?.let { WeekLine(it, 16.sp) }
         },
         right = {
-            if (reason.canAsk) RequestPane(access.request, now, onAsk)
-
-            if (reason.needsWifi) Button(
-                onClick = { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-                modifier = Modifier.fillMaxWidth().height(56.dp)
-            ) { Text(stringResource(R.string.child_connect_wifi), fontSize = 18.sp) }
-
-            if (reason == CloseReason.OtherDevice) Button(
-                onClick = onUseThisDevice,
-                modifier = Modifier.fillMaxWidth().height(56.dp)
-            ) { Text(stringResource(R.string.child_use_this_device), fontSize = 18.sp) }
-
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onParentNearby, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.child_parent_nearby))
-            }
+            ClosedAppActions(access, now, onAsk, onParentNearby, onUseThisDevice)
         }
     )
+}
+
+/** What the child can do about a closed app: ask, connect, take the turn, call the parent. */
+@Composable
+internal fun ClosedAppActions(
+    access: AppAccess.Closed,
+    now: Long,
+    onAsk: (String) -> Unit,
+    onParentNearby: () -> Unit,
+    onUseThisDevice: () -> Unit,
+) {
+    val context = LocalContext.current
+    val reason = access.reason
+
+    if (reason.canAsk) RequestPane(access.request, now, onAsk)
+
+    if (reason.needsWifi) Button(
+        onClick = { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+        modifier = Modifier.fillMaxWidth().height(56.dp)
+    ) { Text(stringResource(R.string.child_connect_wifi), fontSize = 18.sp) }
+
+    if (reason == CloseReason.OtherDevice) Button(
+        onClick = onUseThisDevice,
+        modifier = Modifier.fillMaxWidth().height(56.dp)
+    ) { Text(stringResource(R.string.child_use_this_device), fontSize = 18.sp) }
+
+    Spacer(Modifier.height(8.dp))
+    TextButton(onClick = onParentNearby, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.child_parent_nearby))
+    }
 }
 
 // @tag:child-request
