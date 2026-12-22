@@ -281,7 +281,8 @@ private fun AppRow(access: AppAccess, categoryClosed: Boolean, open: Boolean, on
                 // the category's own reason is in its header; here is what holds only this app
                 if (closed != null && !categoryClosed && !open) Text(closed.reasonText(), color = colors.secondary, fontSize = 14.sp)
             }
-            Text(
+            // the open row has its own button
+            if (!open || closed == null) Text(
                 stringResource(
                     when {
                         waiting -> R.string.child_ask_is_waiting
